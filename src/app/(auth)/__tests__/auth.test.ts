@@ -36,7 +36,7 @@ import { loginAction, forgotPasswordAction } from '../login/actions'
 import { logoutAction } from '../../actions/auth'
 import { redirect } from 'next/navigation'
 
-const mockRedirect = redirect as ReturnType<typeof vi.fn>
+const mockRedirect = vi.mocked(redirect)
 
 function makeFormData(fields: Record<string, string>): FormData {
   const fd = new FormData()

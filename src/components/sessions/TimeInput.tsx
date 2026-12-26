@@ -7,9 +7,9 @@ interface TimeInputProps {
   value: string // always "HH:MM" 24h internally
   onChange: (value: string) => void // always emits "HH:MM" 24h
   use12h?: boolean
-  hoursRef?: React.RefObject<HTMLInputElement>
-  minutesRef?: React.RefObject<HTMLInputElement>
-  nextRef?: React.RefObject<HTMLInputElement>
+  hoursRef?: React.RefObject<HTMLInputElement | null>
+  minutesRef?: React.RefObject<HTMLInputElement | null>
+  nextRef?: React.RefObject<HTMLInputElement | null>
   id?: string
   'aria-label'?: string
 }
