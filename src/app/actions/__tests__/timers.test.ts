@@ -41,12 +41,13 @@ vi.mock('@/lib/supabase/server', () => ({
 
 // ─── Imports (after mocks) ────────────────────────────────────────────────────
 
-import { createTimer, updateTimer, deleteTimer, getUserTimers, ALLOWED_COLORS, ALLOWED_ICONS } from '../timers'
+import { createTimer, updateTimer, deleteTimer, getUserTimers } from '../timers'
+import { ALLOWED_COLORS, ALLOWED_ICONS } from '@/lib/utils/timerConstants'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 
-const mockRedirect = redirect as ReturnType<typeof vi.fn>
-const mockRevalidatePath = revalidatePath as ReturnType<typeof vi.fn>
+const mockRedirect = vi.mocked(redirect)
+const mockRevalidatePath = vi.mocked(revalidatePath)
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -74,7 +75,7 @@ describe('createTimer', () => {
   it('returns error when not authenticated', async () => {
     mockGetUser.mockResolvedValueOnce(unauthenticatedUser)
 
-    const result = await createTimer(null, makeFormData({
+    const result = await createTimer(makeFormData({
       name: 'My Timer',
       color: VALID_COLOR,
       icon: VALID_ICON,
@@ -86,7 +87,7 @@ describe('createTimer', () => {
   it('returns error when name is empty', async () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
 
-    const result = await createTimer(null, makeFormData({
+    const result = await createTimer(makeFormData({
       name: '',
       color: VALID_COLOR,
       icon: VALID_ICON,
@@ -98,7 +99,7 @@ describe('createTimer', () => {
   it('returns error when name exceeds 32 characters', async () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
 
-    const result = await createTimer(null, makeFormData({
+    const result = await createTimer(makeFormData({
       name: 'A'.repeat(33),
       color: VALID_COLOR,
       icon: VALID_ICON,
@@ -110,7 +111,7 @@ describe('createTimer', () => {
   it('returns error when color is not in ALLOWED_COLORS', async () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
 
-    const result = await createTimer(null, makeFormData({
+    const result = await createTimer(makeFormData({
       name: 'My Timer',
       color: '#000000',
       icon: VALID_ICON,
@@ -122,7 +123,7 @@ describe('createTimer', () => {
   it('returns error when icon is not in ALLOWED_ICONS', async () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
 
-    const result = await createTimer(null, makeFormData({
+    const result = await createTimer(makeFormData({
       name: 'My Timer',
       color: VALID_COLOR,
       icon: 'invalid-icon',
@@ -135,7 +136,7 @@ describe('createTimer', () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
     mockInsert.mockResolvedValueOnce({ error: { code: '23505' } })
 
-    const result = await createTimer(null, makeFormData({
+    const result = await createTimer(makeFormData({
       name: 'Existing Timer',
       color: VALID_COLOR,
       icon: VALID_ICON,
@@ -148,7 +149,7 @@ describe('createTimer', () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
     mockInsert.mockResolvedValueOnce({ error: null })
 
-    const result = await createTimer(null, makeFormData({
+    const result = await createTimer(makeFormData({
       name: 'New Timer',
       color: VALID_COLOR,
       icon: VALID_ICON,
@@ -161,7 +162,7 @@ describe('createTimer', () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
     mockInsert.mockResolvedValueOnce({ error: null })
 
-    await createTimer(null, makeFormData({
+    await createTimer(makeFormData({
       name: 'New Timer',
       color: VALID_COLOR,
       icon: VALID_ICON,
@@ -177,7 +178,7 @@ describe('updateTimer', () => {
   it('returns error when not authenticated', async () => {
     mockGetUser.mockResolvedValueOnce(unauthenticatedUser)
 
-    const result = await updateTimer(null, makeFormData({
+    const result = await updateTimer(makeFormData({
       timerId: 'timer-abc',
       name: 'Updated Timer',
       color: VALID_COLOR,
@@ -190,7 +191,7 @@ describe('updateTimer', () => {
   it('returns error when timerId is missing', async () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
 
-    const result = await updateTimer(null, makeFormData({
+    const result = await updateTimer(makeFormData({
       name: 'Updated Timer',
       color: VALID_COLOR,
       icon: VALID_ICON,
@@ -202,7 +203,7 @@ describe('updateTimer', () => {
   it('returns error when name is empty', async () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
 
-    const result = await updateTimer(null, makeFormData({
+    const result = await updateTimer(makeFormData({
       timerId: 'timer-abc',
       name: '',
       color: VALID_COLOR,
@@ -215,7 +216,7 @@ describe('updateTimer', () => {
   it('returns error when name exceeds 32 characters', async () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
 
-    const result = await updateTimer(null, makeFormData({
+    const result = await updateTimer(makeFormData({
       timerId: 'timer-abc',
       name: 'B'.repeat(33),
       color: VALID_COLOR,
@@ -228,7 +229,7 @@ describe('updateTimer', () => {
   it('returns error when color is invalid', async () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
 
-    const result = await updateTimer(null, makeFormData({
+    const result = await updateTimer(makeFormData({
       timerId: 'timer-abc',
       name: 'Updated Timer',
       color: '#FFFFFF',
@@ -241,7 +242,7 @@ describe('updateTimer', () => {
   it('returns error when icon is invalid', async () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
 
-    const result = await updateTimer(null, makeFormData({
+    const result = await updateTimer(makeFormData({
       timerId: 'timer-abc',
       name: 'Updated Timer',
       color: VALID_COLOR,
@@ -255,7 +256,7 @@ describe('updateTimer', () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
     mockUpdate.mockResolvedValueOnce({ error: { code: '23505' } })
 
-    const result = await updateTimer(null, makeFormData({
+    const result = await updateTimer(makeFormData({
       timerId: 'timer-abc',
       name: 'Duplicate Timer',
       color: VALID_COLOR,
@@ -269,7 +270,7 @@ describe('updateTimer', () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
     mockUpdate.mockResolvedValueOnce({ error: null })
 
-    const result = await updateTimer(null, makeFormData({
+    const result = await updateTimer(makeFormData({
       timerId: 'timer-abc',
       name: 'Updated Timer',
       color: VALID_COLOR,
@@ -283,7 +284,7 @@ describe('updateTimer', () => {
     mockGetUser.mockResolvedValueOnce(authenticatedUser)
     mockUpdate.mockResolvedValueOnce({ error: null })
 
-    await updateTimer(null, makeFormData({
+    await updateTimer(makeFormData({
       timerId: 'timer-abc',
       name: 'Updated Timer',
       color: VALID_COLOR,

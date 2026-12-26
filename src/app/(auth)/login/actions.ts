@@ -19,8 +19,8 @@ export async function loginAction(formData: FormData) {
   })
 
   if (error) {
-    // Temporarily show the real Supabase error for debugging
-    return { error: error.message }
+    // Generic message: don't reveal whether the email or the password was wrong
+    return { error: 'Invalid email or password. Please try again.' }
   }
 
   // On success, redirect to dashboard
