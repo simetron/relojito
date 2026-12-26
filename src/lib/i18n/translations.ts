@@ -130,6 +130,11 @@ export const translations = {
     'entryModal.errorEndAfterStart': 'End time must be after start time.',
     'entryModal.errorStartFuture': 'Start time cannot be in the future.',
     'entryModal.errorEndFuture': 'End time cannot be in the future.',
+    'entryModal.nextDay': '+1 day',
+    'entryModal.hours': 'Hours',
+    'entryModal.minutes': 'Minutes',
+    'entryModal.increase': 'Increase',
+    'entryModal.decrease': 'Decrease',
 
     // ── Stats ─────────────────────────────────────────────────────────────────
     'stats.title': 'Stats',
@@ -347,6 +352,11 @@ export const translations = {
     'entryModal.errorEndAfterStart': 'La hora de fin debe ser posterior a la de inicio.',
     'entryModal.errorStartFuture': 'La hora de inicio no puede ser en el futuro.',
     'entryModal.errorEndFuture': 'La hora de fin no puede ser en el futuro.',
+    'entryModal.nextDay': '+1 día',
+    'entryModal.hours': 'Horas',
+    'entryModal.minutes': 'Minutos',
+    'entryModal.increase': 'Aumentar',
+    'entryModal.decrease': 'Disminuir',
 
     // ── Stats ─────────────────────────────────────────────────────────────────
     'stats.title': 'Estadísticas',

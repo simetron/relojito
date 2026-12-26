@@ -1,8 +1,24 @@
 'use client'
 
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import TimeInput from './TimeInput'
+import DurationPicker from './DurationPicker'
+import {
+  initNew,
+  durationSeconds,
+  dateValue,
+  startTimeValue,
+  endTimeValue,
+  endDayOffset,
+  setDuration,
+  setStartTime,
+  setEndTime,
+  setDate,
+  validate,
+  canRegisterNew,
+  type SessionTimesError,
+} from '@/lib/utils/sessionTimes'
 import { useTimeFormat } from '@/lib/utils/useTimeFormat'
 import { BRAND_ICONS } from '@/lib/utils/timerConstants'
 import { useTranslation } from '@/lib/i18n/useTranslation'
@@ -28,40 +44,11 @@ interface ManualEntryModalProps {
   onSave: (payload: ManualSavePayload) => void
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * Return today's date as a local YYYY-MM-DD string.
- */
-function todayLocalDateValue(): string {
-  const d = new Date()
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-/**
- * Combine a local YYYY-MM-DD date string and a local HH:MM time string into a Date.
- * Returns null if either value is empty.
- */
-function combineDateAndTime(dateStr: string, timeStr: string): Date | null {
-  if (!dateStr || !timeStr) return null
-  const [year, month, day] = dateStr.split('-').map(Number)
-  const [hours, minutes] = timeStr.split(':').map(Number)
-  return new Date(year, month - 1, day, hours, minutes, 0, 0)
-}
-
-/**
- * Format a duration in seconds as HH:MM:SS, or "--:--:--" if invalid.
- */
-function formatDuration(seconds: number): string {
-  if (seconds <= 0) return '--:--:--'
-  const hh = String(Math.floor(seconds / 3600)).padStart(2, '0')
-  const mm = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')
-  const ss = String(seconds % 60).padStart(2, '0')
-  return `${hh}:${mm}:${ss}`
-}
+const ERROR_KEYS = {
+  endAfterStart: 'entryModal.errorEndAfterStart',
+  startFuture: 'entryModal.errorStartFuture',
+  endFuture: 'entryModal.errorEndFuture',
+} as const satisfies Record<SessionTimesError, string>
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -73,29 +60,17 @@ export default function ManualEntryModal({
   const { t } = useTranslation()
   // ── Form state ─────────────────────────────────────────────────────────────
   const [selectedTimerId, setSelectedTimerId] = useState<string>(timers[0]?.id ?? '')
-  const [dateValue, setDateValue] = useState<string>(todayLocalDateValue())
-  const [startTimeValue, setStartTimeValue] = useState<string>('')
-  const [endTimeValue, setEndTimeValue] = useState<string>('')
+  // End = now, duration 0; the duration control pulls the start back.
+  const [times, setTimes] = useState(() => initNew(new Date()))
+  const [startIncomplete, setStartIncomplete] = useState(false)
+  const [endIncomplete, setEndIncomplete] = useState(false)
   const [validationError, setValidationError] = useState<string | null>(null)
 
   const [timeFormat] = useTimeFormat()
   const use12h = timeFormat === '12h'
 
-  // ── Computed duration ──────────────────────────────────────────────────────
-  const durationDisplay = useMemo(() => {
-    const start = combineDateAndTime(dateValue, startTimeValue)
-    const end = combineDateAndTime(dateValue, endTimeValue)
-    if (!start || !end) return '--:--:--'
-    const diffSeconds = Math.floor((end.getTime() - start.getTime()) / 1000)
-    return formatDuration(diffSeconds)
-  }, [dateValue, startTimeValue, endTimeValue])
-
-  const isValidRange = useMemo(() => {
-    const start = combineDateAndTime(dateValue, startTimeValue)
-    const end = combineDateAndTime(dateValue, endTimeValue)
-    if (!start || !end) return false
-    return end.getTime() > start.getTime()
-  }, [dateValue, startTimeValue, endTimeValue])
+  const duration = durationSeconds(times)
+  const canRegister = !!selectedTimerId && canRegisterNew(times, startIncomplete || endIncomplete)
 
   // ── Focus trap ─────────────────────────────────────────────────────────────
   const modalRef = useRef<HTMLDivElement>(null)
@@ -138,24 +113,26 @@ export default function ManualEntryModal({
   }, [onClose])
 
   // ── Handlers ───────────────────────────────────────────────────────────────
-  const handleRegister = async () => {
-    const now = new Date()
-    const start = combineDateAndTime(dateValue, startTimeValue)
-    const end = combineDateAndTime(dateValue, endTimeValue)
-    if (!start || !end || end.getTime() <= start.getTime()) {
-      setValidationError(t('entryModal.errorEndAfterStart'))
-      return
-    }
-    if (start.getTime() > now.getTime()) {
-      setValidationError(t('entryModal.errorStartFuture'))
-      return
-    }
-    if (end.getTime() > now.getTime()) {
-      setValidationError(t('entryModal.errorEndFuture'))
+  const handleRegister = () => {
+    const error = validate(times, new Date())
+    if (error) {
+      setValidationError(t(ERROR_KEYS[error]))
       return
     }
     setValidationError(null)
-    onSave({ timerId: selectedTimerId, startTime: start, endTime: end })
+    onSave({ timerId: selectedTimerId, startTime: times.start, endTime: times.end })
+  }
+
+  const handleStartChange = (v: string) => {
+    setValidationError(null)
+    setStartIncomplete(v === '')
+    if (v) setTimes((prev) => setStartTime(prev, v))
+  }
+
+  const handleEndChange = (v: string) => {
+    setValidationError(null)
+    setEndIncomplete(v === '')
+    if (v) setTimes((prev) => setEndTime(prev, v))
   }
 
   // ── Portal target ──────────────────────────────────────────────────────────
@@ -286,8 +263,8 @@ export default function ManualEntryModal({
               <input
                 id="manual-entry-date"
                 type="date"
-                value={dateValue}
-                onChange={(e) => { setDateValue(e.target.value); setValidationError(null) }}
+                value={dateValue(times)}
+                onChange={(e) => { setTimes((prev) => setDate(prev, e.target.value)); setValidationError(null) }}
                 className="flex-1 h-12 bg-transparent text-[14px] outline-none"
                 style={{ color: 'var(--color-on-surface)' }}
               />
@@ -307,8 +284,8 @@ export default function ManualEntryModal({
               </label>
               <TimeInput
                 id="manual-entry-start"
-                value={startTimeValue}
-                onChange={(v) => { setStartTimeValue(v); setValidationError(null) }}
+                value={startTimeValue(times)}
+                onChange={handleStartChange}
                 use12h={use12h}
                 hoursRef={startHoursRef}
                 minutesRef={startMinutesRef}
@@ -325,11 +302,19 @@ export default function ManualEntryModal({
                 style={{ color: 'var(--color-outline)' }}
               >
                 {t('entryModal.endTime')}
+                {endDayOffset(times) === 1 && (
+                  <span
+                    className="ml-xs normal-case tracking-normal font-semibold"
+                    style={{ color: 'var(--color-primary)' }}
+                  >
+                    {t('entryModal.nextDay')}
+                  </span>
+                )}
               </label>
               <TimeInput
                 id="manual-entry-end"
-                value={endTimeValue}
-                onChange={(v) => { setEndTimeValue(v); setValidationError(null) }}
+                value={endTimeValue(times)}
+                onChange={handleEndChange}
                 use12h={use12h}
                 hoursRef={endHoursRef}
                 minutesRef={endMinutesRef}
@@ -346,29 +331,20 @@ export default function ManualEntryModal({
             </div>
           )}
 
-          {/* Duration display (read-only, live-updating) */}
-          <section
-            className="flex items-center justify-between px-md py-sm rounded-xl"
-            style={{ backgroundColor: 'var(--color-surface-container-low)' }}
-          >
-            <span
-              className="text-[12px] font-medium tracking-[0.02em] uppercase"
+          {/* Duration picker: moves the start (end stays at "now") */}
+          <section>
+            <label
+              htmlFor="manual-entry-duration"
+              className="block text-[12px] font-medium tracking-[0.02em] uppercase mb-md"
               style={{ color: 'var(--color-outline)' }}
             >
               {t('entryModal.duration')}
-            </span>
-            <span
-              className="text-[18px] font-semibold leading-[1.4] tracking-[-0.01em]"
-              style={{
-                color: isValidRange
-                  ? 'var(--color-primary)'
-                  : 'var(--color-outline)',
-              }}
-              aria-live="polite"
-              aria-label={`Duration: ${durationDisplay}`}
-            >
-              {durationDisplay}
-            </span>
+            </label>
+            <DurationPicker
+              id="manual-entry-duration"
+              seconds={duration}
+              onChange={(s) => { setTimes((prev) => setDuration(prev, s, 'new')); setValidationError(null) }}
+            />
           </section>
 
         </div>
@@ -392,7 +368,7 @@ export default function ManualEntryModal({
           <button
             type="button"
             onClick={handleRegister}
-            disabled={!selectedTimerId}
+            disabled={!canRegister}
             className="flex-1 h-12 rounded-xl text-[14px] font-semibold transition-all active:scale-[0.98] disabled:opacity-50"
             style={{
               backgroundColor: 'var(--color-secondary)',

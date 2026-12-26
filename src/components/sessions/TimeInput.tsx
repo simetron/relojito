@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { timeInputValue, shouldSyncFromValue, shouldEmitOnBlur } from '@/lib/utils/timeInputValue'
 
 interface TimeInputProps {
   value: string // always "HH:MM" 24h internally
@@ -21,11 +22,6 @@ function to12h(h24: number): number {
   return h === 0 ? 12 : h
 }
 
-/** Convert 12h hour + period to 24h hour */
-function to24h(h12: number, period: 'AM' | 'PM'): number {
-  if (period === 'AM') return h12 === 12 ? 0 : h12
-  return h12 === 12 ? 12 : h12 + 12
-}
 
 export default function TimeInput({
   value,
@@ -61,33 +57,42 @@ export default function TimeInput({
   const lastMinutesKey = useRef<string | null>(null)
   const isTyping = useRef(false)
   const lastEmitted = useRef(value)
+  const valueRef = useRef(value)
+  valueRef.current = value
+
+  // Refill the field from the form's value, and tell the form the field is
+  // complete again (the form treats an unchanged value as a no-op).
+  function applyValue(v: string) {
+    const { h, m, period: p } = parseValue(v)
+    setHours(h)
+    setMinutes(m)
+    setPeriod(p)
+    lastEmitted.current = v
+    onChange(v)
+  }
 
   // Sync from external value changes only when not typing
   useEffect(() => {
-    if (value !== lastEmitted.current && !isTyping.current) {
-      const { h, m, period: p } = parseValue(value)
-      setHours(h)
-      setMinutes(m)
-      setPeriod(p)
-      lastEmitted.current = value
-    }
+    if (shouldSyncFromValue(value, lastEmitted.current, isTyping.current)) applyValue(value)
   }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Emit always as 24h "HH:MM"
-  function emit(h: string, m: string, p: 'AM' | 'PM') {
-    const hNum = parseInt(h, 10)
-    const mNum = parseInt(m, 10)
-    if (!isNaN(hNum) && !isNaN(mNum)) {
-      const h24 = use12h ? to24h(hNum, p) : Math.min(hNum, 23)
-      const hh = String(h24).padStart(2, '0')
-      const mm = String(Math.min(mNum, 59)).padStart(2, '0')
-      const next = `${hh}:${mm}`
-      lastEmitted.current = next
-      onChange(next)
-    } else if (h === '' && m === '') {
-      lastEmitted.current = ''
-      onChange('')
+  // On blur: report only what's new. If nothing new was reported, catch up with
+  // any change the form made meanwhile (e.g. the duration wheel moved this time).
+  function finishBlur(h: string, m: string, p: 'AM' | 'PM') {
+    const next = timeInputValue(h, m, p, use12h)
+    if (shouldEmitOnBlur(next, lastEmitted.current)) {
+      emit(h, m, p)
+      return
     }
+    if (shouldSyncFromValue(valueRef.current, lastEmitted.current, false)) applyValue(valueRef.current)
+  }
+
+  // Emit always as 24h "HH:MM", or '' when either part is empty (field incomplete)
+  function emit(h: string, m: string, p: 'AM' | 'PM') {
+    const next = timeInputValue(h, m, p, use12h)
+    if (next === null) return
+    lastEmitted.current = next
+    onChange(next)
   }
 
   function togglePeriod() {
@@ -143,20 +148,23 @@ export default function TimeInput({
     }
     lastHoursKey.current = null
     setHours(raw)
-    if (raw && minutes) emit(raw, minutes, period)
+    if ((raw && minutes) || !raw) emit(raw, minutes, period)
   }
 
   function handleHoursBlur() {
     isTyping.current = false
     lastHoursKey.current = null
-    if (hours === '') return
+    if (hours === '') {
+      finishBlur(hours, minutes, period)
+      return
+    }
     const n = parseInt(hours, 10)
     if (!isNaN(n)) {
       const clamped = use12h
         ? String(Math.min(Math.max(n, 1), 12)).padStart(2, '0')
         : String(Math.min(n, 23)).padStart(2, '0')
       setHours(clamped)
-      if (minutes) emit(clamped, minutes, period)
+      finishBlur(clamped, minutes, period)
     }
   }
 
@@ -206,7 +214,7 @@ export default function TimeInput({
     }
     lastMinutesKey.current = null
     setMinutes(raw)
-    if (hours && raw) emit(hours, raw, period)
+    if ((hours && raw) || !raw) emit(hours, raw, period)
   }
 
   function handleMinutesBlur() {
@@ -214,14 +222,14 @@ export default function TimeInput({
     lastMinutesKey.current = null
     if (minutes === '') {
       setMinutes('00')
-      emit(hours, '00', period)
+      finishBlur(hours, '00', period)
       return
     }
     const n = parseInt(minutes, 10)
     if (!isNaN(n)) {
       const clamped = String(Math.min(n, 59)).padStart(2, '0')
       setMinutes(clamped)
-      emit(hours, clamped, period)
+      finishBlur(hours, clamped, period)
     }
   }
 
