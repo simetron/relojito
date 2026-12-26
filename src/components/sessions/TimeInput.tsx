@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { timeInputValue } from '@/lib/utils/timeInputValue'
 
 interface TimeInputProps {
   value: string // always "HH:MM" 24h internally
@@ -21,11 +22,6 @@ function to12h(h24: number): number {
   return h === 0 ? 12 : h
 }
 
-/** Convert 12h hour + period to 24h hour */
-function to24h(h12: number, period: 'AM' | 'PM'): number {
-  if (period === 'AM') return h12 === 12 ? 0 : h12
-  return h12 === 12 ? 12 : h12 + 12
-}
 
 export default function TimeInput({
   value,
@@ -73,21 +69,12 @@ export default function TimeInput({
     }
   }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Emit always as 24h "HH:MM"
+  // Emit always as 24h "HH:MM", or '' when either part is empty (field incomplete)
   function emit(h: string, m: string, p: 'AM' | 'PM') {
-    const hNum = parseInt(h, 10)
-    const mNum = parseInt(m, 10)
-    if (!isNaN(hNum) && !isNaN(mNum)) {
-      const h24 = use12h ? to24h(hNum, p) : Math.min(hNum, 23)
-      const hh = String(h24).padStart(2, '0')
-      const mm = String(Math.min(mNum, 59)).padStart(2, '0')
-      const next = `${hh}:${mm}`
-      lastEmitted.current = next
-      onChange(next)
-    } else if (h === '' && m === '') {
-      lastEmitted.current = ''
-      onChange('')
-    }
+    const next = timeInputValue(h, m, p, use12h)
+    if (next === null) return
+    lastEmitted.current = next
+    onChange(next)
   }
 
   function togglePeriod() {
@@ -143,7 +130,7 @@ export default function TimeInput({
     }
     lastHoursKey.current = null
     setHours(raw)
-    if (raw && minutes) emit(raw, minutes, period)
+    if ((raw && minutes) || !raw) emit(raw, minutes, period)
   }
 
   function handleHoursBlur() {
@@ -206,7 +193,7 @@ export default function TimeInput({
     }
     lastMinutesKey.current = null
     setMinutes(raw)
-    if (hours && raw) emit(hours, raw, period)
+    if ((hours && raw) || !raw) emit(hours, raw, period)
   }
 
   function handleMinutesBlur() {
