@@ -1,5 +1,4 @@
-npm notice run relojito@0.3.0 lint
-npm notice run eslint .
+# Lint baseline — Next 14 (before upgrade): 7 problems
 
 src/app/(app)/dashboard/DashboardClient.tsx
   40:3  error  'dateHeading' is defined but never used  @typescript-eslint/no-unused-vars
@@ -21,4 +20,286 @@ src/components/timers/CreateTimerModal.tsx
   5:10  error  'ALLOWED_COLORS' is defined but never used  @typescript-eslint/no-unused-vars
 
 ✖ 7 problems (7 errors, 0 warnings)
+
+
+# After upgrade — Next 16.5.3 / ESLint 10 (eslint-config-next 16.5.3)
+npm notice run relojito@0.3.0 npx
+npm notice run 'eslint' .
+
+src/app/(app)/dashboard/DashboardClient.tsx
+  40:3  warning  'dateHeading' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 @typescript-eslint/no-unused-vars
+  70:9  error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+src/app/(app)/dashboard/DashboardClient.tsx:70:9
+  68 |       const newRow = lastPayload.new
+  69 |       if (newRow.end_time === null && newRow.id !== activeSession?.id) {
+> 70 |         setActiveTimerId(newRow.timer_id)
+     |         ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  71 |         setActiveSession({
+  72 |           id: newRow.id,
+  73 |           timer_id: newRow.timer_id,  react-hooks/set-state-in-effect
+
+src/app/(auth)/login/page.tsx
+  1:8  warning  'Link' is defined but never used  @typescript-eslint/no-unused-vars
+
+src/app/auth/reset-password/page.tsx
+  8:9  warning  'router' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+src/app/page.tsx
+  381:66  error  `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`  react/no-unescaped-entities
+
+src/components/sessions/DurationPicker.tsx
+  59:3  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+src/components/sessions/DurationPicker.tsx:59:3
+  57 |   // Always step with the latest callback while a button is held.
+  58 |   const onStepRef = useRef(onStep)
+> 59 |   onStepRef.current = onStep
+     |   ^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  60 |
+  61 |   const stopHold = () => {
+  62 |     if (holdTimer.current) clearTimeout(holdTimer.current)                                                                                   react-hooks/refs
+  71:5  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+src/components/sessions/DurationPicker.tsx:71:5
+  69 |   const startHold = (delta: number) => (e: React.PointerEvent) => {
+  70 |     e.preventDefault()
+> 71 |     onStepRef.current(delta)
+     |     ^^^^^^^^^ Passing a ref to a function may read its value during render
+  72 |     holdTimer.current = setTimeout(() => {
+  73 |       holdInterval.current = setInterval(() => onStepRef.current(delta), HOLD_REPEAT_MS)
+  74 |     }, HOLD_DELAY_MS)  react-hooks/refs
+  71:5  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+src/components/sessions/DurationPicker.tsx:71:5
+  69 |   const startHold = (delta: number) => (e: React.PointerEvent) => {
+  70 |     e.preventDefault()
+> 71 |     onStepRef.current(delta)
+     |     ^^^^^^^^^ Passing a ref to a function may read its value during render
+  72 |     holdTimer.current = setTimeout(() => {
+  73 |       holdInterval.current = setInterval(() => onStepRef.current(delta), HOLD_REPEAT_MS)
+  74 |     }, HOLD_DELAY_MS)  react-hooks/refs
+  72:5  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+src/components/sessions/DurationPicker.tsx:72:5
+  70 |     e.preventDefault()
+  71 |     onStepRef.current(delta)
+> 72 |     holdTimer.current = setTimeout(() => {
+     |     ^^^^^^^^^ Passing a ref to a function may read its value during render
+  73 |       holdInterval.current = setInterval(() => onStepRef.current(delta), HOLD_REPEAT_MS)
+  74 |     }, HOLD_DELAY_MS)
+  75 |   }                                                                  react-hooks/refs
+  72:5  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+src/components/sessions/DurationPicker.tsx:72:5
+  70 |     e.preventDefault()
+  71 |     onStepRef.current(delta)
+> 72 |     holdTimer.current = setTimeout(() => {
+     |     ^^^^^^^^^ Passing a ref to a function may read its value during render
+  73 |       holdInterval.current = setInterval(() => onStepRef.current(delta), HOLD_REPEAT_MS)
+  74 |     }, HOLD_DELAY_MS)
+  75 |   }                                                                  react-hooks/refs
+  73:7  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+src/components/sessions/DurationPicker.tsx:73:7
+  71 |     onStepRef.current(delta)
+  72 |     holdTimer.current = setTimeout(() => {
+> 73 |       holdInterval.current = setInterval(() => onStepRef.current(delta), HOLD_REPEAT_MS)
+     |       ^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  74 |     }, HOLD_DELAY_MS)
+  75 |   }
+  76 |                                                                                    react-hooks/refs
+  73:7  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+src/components/sessions/DurationPicker.tsx:73:7
+  71 |     onStepRef.current(delta)
+  72 |     holdTimer.current = setTimeout(() => {
+> 73 |       holdInterval.current = setInterval(() => onStepRef.current(delta), HOLD_REPEAT_MS)
+     |       ^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  74 |     }, HOLD_DELAY_MS)
+  75 |   }
+  76 |                                                                                    react-hooks/refs
+
+src/components/sessions/DurationWheel.tsx
+  29:3  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+src/components/sessions/DurationWheel.tsx:29:3
+  27 |   const reported = useRef(value)
+  28 |   const latestValue = useRef(value)
+> 29 |   latestValue.current = value
+     |   ^^^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  30 |   // True while the user is scrolling the column (from first scroll event until it settles).
+  31 |   const active = useRef(false)
+  32 |   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)  react-hooks/refs
+
+src/components/sessions/EditEntryModal.tsx
+  172:21  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+src/components/sessions/EditEntryModal.tsx:172:21
+  170 |   // Guard for SSR — createPortal requires document
+  171 |   const [mounted, setMounted] = useState(false)
+> 172 |   useEffect(() => { setMounted(true) }, [])
+      |                     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  173 |   if (!mounted) return null
+  174 |
+  175 |   // ── Render ─────────────────────────────────────────────────────────────────  react-hooks/set-state-in-effect
+
+src/components/sessions/HistoryClient.tsx
+  117:59  warning  'page' is defined but never used               @typescript-eslint/no-unused-vars
+  122:10  warning  'isSaving' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+src/components/sessions/ManualEntryModal.tsx
+  140:21  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+src/components/sessions/ManualEntryModal.tsx:140:21
+  138 |   // ── Portal target ──────────────────────────────────────────────────────────
+  139 |   const [mounted, setMounted] = useState(false)
+> 140 |   useEffect(() => { setMounted(true) }, [])
+      |                     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  141 |   if (!mounted) return null
+  142 |
+  143 |   // ── Render ─────────────────────────────────────────────────────────────────  react-hooks/set-state-in-effect
+
+src/components/stats/DonutChart.tsx
+  64:5  error  Error: Cannot reassign variable after render completes
+
+Reassigning `cumulativeDash` after render has completed can cause inconsistent behavior on subsequent renders. Consider using state instead.
+
+src/components/stats/DonutChart.tsx:64:5
+  62 |     // Offset: start at top (-90deg = -circumference/4), then add cumulative
+  63 |     const offset = circumference / 4 - cumulativeDash
+> 64 |     cumulativeDash += dash
+     |     ^^^^^^^^^^^^^^ Cannot reassign `cumulativeDash` after render completes
+  65 |
+  66 |     return (
+  67 |       <circle  react-hooks/immutability
+
+src/components/stats/StatsClient.tsx
+  49:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+src/components/stats/StatsClient.tsx:49:7
+  47 |   useEffect(() => {
+  48 |     if (!hasMounted) {
+> 49 |       setHasMounted(true)
+     |       ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  50 |       return
+  51 |     }
+  52 |     startTransition(async () => {  react-hooks/set-state-in-effect
+
+src/components/timers/CreateTimerModal.tsx
+  5:10  warning  'ALLOWED_COLORS' is defined but never used  @typescript-eslint/no-unused-vars
+
+src/components/timers/ReorderModal.tsx
+  27:21  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+src/components/timers/ReorderModal.tsx:27:21
+  25 |   const [error, setError] = useState<string | null>(null)
+  26 |   const [mounted, setMounted] = useState(false)
+> 27 |   useEffect(() => { setMounted(true) }, [])
+     |                     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  28 |
+  29 |   function moveUp(index: number) {
+  30 |     if (index === 0) return  react-hooks/set-state-in-effect
+
+src/components/timers/TimerCard.tsx
+  78:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+src/components/timers/TimerCard.tsx:78:7
+  76 |
+  77 |       // Compute immediately so there's no 1-second blank
+> 78 |       setElapsed(Math.floor((Date.now() - startMs) / 1000))
+     |       ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  79 |
+  80 |       intervalRef.current = setInterval(() => {
+  81 |         setElapsed(Math.floor((Date.now() - startMs) / 1000))  react-hooks/set-state-in-effect
+
+src/lib/i18n/useTranslation.ts
+  21:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+src/lib/i18n/useTranslation.ts:21:7
+  19 |     const stored = localStorage.getItem(STORAGE_KEY)
+  20 |     if (stored === 'en' || stored === 'es') {
+> 21 |       setLangState(stored)
+     |       ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  22 |     }
+  23 |   }, [])
+  24 |  react-hooks/set-state-in-effect
+
+src/lib/utils/useTimeFormat.ts
+  20:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+src/lib/utils/useTimeFormat.ts:20:7
+  18 |     const stored = localStorage.getItem(STORAGE_KEY)
+  19 |     if (stored === '12h' || stored === '24h') {
+> 20 |       setFormatState(stored)
+     |       ^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  21 |     }
+  22 |   }, [])
+  23 |  react-hooks/set-state-in-effect
+
+✖ 24 problems (18 errors, 6 warnings)
 
