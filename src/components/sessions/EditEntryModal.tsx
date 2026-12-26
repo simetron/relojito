@@ -3,6 +3,22 @@
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import TimeInput from './TimeInput'
+import DurationPicker from './DurationPicker'
+import {
+  initEdit,
+  durationSeconds,
+  dateValue,
+  startTimeValue,
+  endTimeValue,
+  endDayOffset,
+  setDuration,
+  setStartTime,
+  setEndTime,
+  setDate,
+  isUnchanged,
+  validate,
+  type SessionTimesError,
+} from '@/lib/utils/sessionTimes'
 import { useTimeFormat } from '@/lib/utils/useTimeFormat'
 import { BRAND_ICONS } from '@/lib/utils/timerConstants'
 import { useTranslation } from '@/lib/i18n/useTranslation'
@@ -38,51 +54,11 @@ interface EditEntryModalProps {
   onDelete: () => void
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * Convert a UTC ISO string to a local YYYY-MM-DD string.
- */
-function toLocalDateValue(utcIso: string): string {
-  const d = new Date(utcIso)
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-/**
- * Convert a UTC ISO string to a local HH:MM string (always 24h for internal state).
- */
-function toLocalTimeValue(utcIso: string): string {
-  const d = new Date(utcIso)
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  return `${hh}:${mm}`
-}
-
-/**
- * Combine a local YYYY-MM-DD date string and a local HH:MM time string into a Date.
- * Returns null if either value is empty.
- */
-function combineDateAndTime(dateStr: string, timeStr: string): Date | null {
-  if (!dateStr || !timeStr) return null
-  const [year, month, day] = dateStr.split('-').map(Number)
-  const [hours, minutes] = timeStr.split(':').map(Number)
-  return new Date(year, month - 1, day, hours, minutes, 0, 0)
-}
-
-/**
- * Format a duration in seconds as "Xh Ym Zs" or "--:--:--" if invalid.
- * Shows HH:MM:SS for precision.
- */
-function formatDuration(seconds: number): string {
-  if (seconds <= 0) return '--:--:--'
-  const hh = String(Math.floor(seconds / 3600)).padStart(2, '0')
-  const mm = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')
-  const ss = String(seconds % 60).padStart(2, '0')
-  return `${hh}:${mm}:${ss}`
-}
+const ERROR_KEYS = {
+  endAfterStart: 'entryModal.errorEndAfterStart',
+  startFuture: 'entryModal.errorStartFuture',
+  endFuture: 'entryModal.errorEndFuture',
+} as const satisfies Record<SessionTimesError, string>
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -96,30 +72,22 @@ export default function EditEntryModal({
   const { t } = useTranslation()
   // ── Form state ─────────────────────────────────────────────────────────────
   const [selectedTimerId, setSelectedTimerId] = useState<string>(session.timer_id)
-  const [dateValue, setDateValue] = useState<string>(toLocalDateValue(session.start_time))
-  const [startTimeValue, setStartTimeValue] = useState<string>(toLocalTimeValue(session.start_time))
-  const [endTimeValue, setEndTimeValue] = useState<string>(toLocalTimeValue(session.end_time))
+  // Exact recorded times (seconds included); the duration control moves the end.
+  const original = useMemo(
+    () => initEdit(session.start_time, session.end_time),
+    [session.start_time, session.end_time],
+  )
+  const [times, setTimes] = useState(original)
+  const [startIncomplete, setStartIncomplete] = useState(false)
+  const [endIncomplete, setEndIncomplete] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [validationError, setValidationError] = useState<string | null>(null)
 
   const [timeFormat] = useTimeFormat()
   const use12h = timeFormat === '12h'
 
-  // ── Computed duration ──────────────────────────────────────────────────────
-  const durationDisplay = useMemo(() => {
-    const start = combineDateAndTime(dateValue, startTimeValue)
-    const end = combineDateAndTime(dateValue, endTimeValue)
-    if (!start || !end) return '--:--:--'
-    const diffSeconds = Math.floor((end.getTime() - start.getTime()) / 1000)
-    return formatDuration(diffSeconds)
-  }, [dateValue, startTimeValue, endTimeValue])
-
-  const isValidRange = useMemo(() => {
-    const start = combineDateAndTime(dateValue, startTimeValue)
-    const end = combineDateAndTime(dateValue, endTimeValue)
-    if (!start || !end) return false
-    return end.getTime() > start.getTime()
-  }, [dateValue, startTimeValue, endTimeValue])
+  const duration = durationSeconds(times)
+  const canSave = !!selectedTimerId && !startIncomplete && !endIncomplete
 
   // ── Focus trap ─────────────────────────────────────────────────────────────
   const modalRef = useRef<HTMLDivElement>(null)
@@ -166,24 +134,32 @@ export default function EditEntryModal({
   }, [onClose, showDeleteConfirm])
 
   // ── Handlers ───────────────────────────────────────────────────────────────
-  const handleSave = async () => {
-    const now = new Date()
-    const start = combineDateAndTime(dateValue, startTimeValue)
-    const end = combineDateAndTime(dateValue, endTimeValue)
-    if (!start || !end || end.getTime() <= start.getTime()) {
-      setValidationError(t('entryModal.errorEndAfterStart'))
+  const handleSave = () => {
+    // Nothing changed: close without writing, so the session keeps its exact
+    // length and its source (e.g. stays 'automatic').
+    if (selectedTimerId === session.timer_id && isUnchanged(times, original)) {
+      onClose()
       return
     }
-    if (start.getTime() > now.getTime()) {
-      setValidationError(t('entryModal.errorStartFuture'))
-      return
-    }
-    if (end.getTime() > now.getTime()) {
-      setValidationError(t('entryModal.errorEndFuture'))
+    const error = validate(times, new Date())
+    if (error) {
+      setValidationError(t(ERROR_KEYS[error]))
       return
     }
     setValidationError(null)
-    onSave({ timerId: selectedTimerId, startTime: start, endTime: end })
+    onSave({ timerId: selectedTimerId, startTime: times.start, endTime: times.end })
+  }
+
+  const handleStartChange = (v: string) => {
+    setValidationError(null)
+    setStartIncomplete(v === '')
+    if (v) setTimes((prev) => setStartTime(prev, v))
+  }
+
+  const handleEndChange = (v: string) => {
+    setValidationError(null)
+    setEndIncomplete(v === '')
+    if (v) setTimes((prev) => setEndTime(prev, v))
   }
 
   const handleDeleteConfirm = () => {
@@ -319,8 +295,8 @@ export default function EditEntryModal({
               <input
                 id="edit-entry-date"
                 type="date"
-                value={dateValue}
-                onChange={(e) => { setDateValue(e.target.value); setValidationError(null) }}
+                value={dateValue(times)}
+                onChange={(e) => { setTimes((prev) => setDate(prev, e.target.value)); setValidationError(null) }}
                 className="flex-1 h-12 bg-transparent text-[14px] outline-none"
                 style={{ color: 'var(--color-on-surface)' }}
               />
@@ -340,8 +316,8 @@ export default function EditEntryModal({
               </label>
               <TimeInput
                 id="edit-entry-start"
-                value={startTimeValue}
-                onChange={(v) => { setStartTimeValue(v); setValidationError(null) }}
+                value={startTimeValue(times)}
+                onChange={handleStartChange}
                 use12h={use12h}
                 hoursRef={startHoursRef}
                 minutesRef={startMinutesRef}
@@ -358,11 +334,19 @@ export default function EditEntryModal({
                 style={{ color: 'var(--color-outline)' }}
               >
                 {t('entryModal.endTime')}
+                {endDayOffset(times) === 1 && (
+                  <span
+                    className="ml-xs normal-case tracking-normal font-semibold"
+                    style={{ color: 'var(--color-primary)' }}
+                  >
+                    {t('entryModal.nextDay')}
+                  </span>
+                )}
               </label>
               <TimeInput
                 id="edit-entry-end"
-                value={endTimeValue}
-                onChange={(v) => { setEndTimeValue(v); setValidationError(null) }}
+                value={endTimeValue(times)}
+                onChange={handleEndChange}
                 use12h={use12h}
                 hoursRef={endHoursRef}
                 minutesRef={endMinutesRef}
@@ -379,29 +363,20 @@ export default function EditEntryModal({
             </div>
           )}
 
-          {/* Duration display (read-only, live-updating) */}
-          <section
-            className="flex items-center justify-between px-md py-sm rounded-xl"
-            style={{ backgroundColor: 'var(--color-surface-container-low)' }}
-          >
-            <span
-              className="text-[12px] font-medium tracking-[0.02em] uppercase"
+          {/* Duration picker: moves the end (start stays put) */}
+          <section>
+            <label
+              htmlFor="edit-entry-duration"
+              className="block text-[12px] font-medium tracking-[0.02em] uppercase mb-md"
               style={{ color: 'var(--color-outline)' }}
             >
               {t('entryModal.duration')}
-            </span>
-            <span
-              className="text-[18px] font-semibold leading-[1.4] tracking-[-0.01em]"
-              style={{
-                color: isValidRange
-                  ? 'var(--color-primary)'
-                  : 'var(--color-outline)',
-              }}
-              aria-live="polite"
-              aria-label={`Duration: ${durationDisplay}`}
-            >
-              {durationDisplay}
-            </span>
+            </label>
+            <DurationPicker
+              id="edit-entry-duration"
+              seconds={duration}
+              onChange={(s) => { setTimes((prev) => setDuration(prev, s, 'edit')); setValidationError(null) }}
+            />
           </section>
 
         </div>
@@ -439,7 +414,7 @@ export default function EditEntryModal({
           <button
             type="button"
             onClick={handleSave}
-            disabled={!selectedTimerId}
+            disabled={!canSave}
             className="h-12 px-lg rounded-xl text-[14px] font-semibold transition-all active:scale-[0.98] disabled:opacity-50"
             style={{
               backgroundColor: 'var(--color-secondary)',
