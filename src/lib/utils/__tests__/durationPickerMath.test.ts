@@ -6,6 +6,7 @@ import {
   loopIndexToValue,
   recentreIndex,
   shouldEmit,
+  shouldScrollToValue,
 } from '../durationPickerMath'
 
 describe('splitDuration', () => {
@@ -65,5 +66,17 @@ describe('shouldEmit', () => {
   })
   it('is true when the minutes differ', () => {
     expect(shouldEmit(5027, 1, 24)).toBe(true)
+  })
+})
+
+describe('shouldScrollToValue', () => {
+  it('never pulls the column while the user is spinning it', () => {
+    expect(shouldScrollToValue(23, 25, true)).toBe(false)
+  })
+  it('follows an outside change once the column is still', () => {
+    expect(shouldScrollToValue(23, 25, false)).toBe(true)
+  })
+  it('does nothing when the column already shows the value', () => {
+    expect(shouldScrollToValue(23, 23, false)).toBe(false)
   })
 })

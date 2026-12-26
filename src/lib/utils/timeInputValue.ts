@@ -23,3 +23,13 @@ export function to24h(h12: number, period: 'AM' | 'PM'): number {
   if (period === 'AM') return h12 === 12 ? 0 : h12
   return h12 === 12 ? 12 : h12 + 12
 }
+
+/** Refill the field from the form only when the form moved the time and the user isn't typing. */
+export function shouldSyncFromValue(value: string, lastEmitted: string, isTyping: boolean): boolean {
+  return !isTyping && value !== lastEmitted
+}
+
+/** On blur, report only what's new, so a stale typed time can't undo a change made elsewhere. */
+export function shouldEmitOnBlur(next: string | null, lastEmitted: string): boolean {
+  return next !== null && next !== lastEmitted
+}

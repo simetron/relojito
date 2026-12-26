@@ -16,6 +16,7 @@ import {
   setEndTime,
   setDate,
   validate,
+  canRegisterNew,
   type SessionTimesError,
 } from '@/lib/utils/sessionTimes'
 import { useTimeFormat } from '@/lib/utils/useTimeFormat'
@@ -69,7 +70,7 @@ export default function ManualEntryModal({
   const use12h = timeFormat === '12h'
 
   const duration = durationSeconds(times)
-  const canRegister = !!selectedTimerId && duration > 0 && !startIncomplete && !endIncomplete
+  const canRegister = !!selectedTimerId && canRegisterNew(times, startIncomplete || endIncomplete)
 
   // ── Focus trap ─────────────────────────────────────────────────────────────
   const modalRef = useRef<HTMLDivElement>(null)

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
-import { LOOP_COPIES, loopIndexToValue, recentreIndex } from '@/lib/utils/durationPickerMath'
+import { LOOP_COPIES, loopIndexToValue, recentreIndex, shouldScrollToValue } from '@/lib/utils/durationPickerMath'
 
 // Settings chosen after the phone spike (see the design doc).
 const ROW = 44
@@ -25,6 +25,10 @@ interface WheelColumnProps {
 function WheelColumn({ size, loop, value, onValue, label, unit }: WheelColumnProps) {
   const elRef = useRef<HTMLDivElement>(null)
   const reported = useRef(value)
+  const latestValue = useRef(value)
+  latestValue.current = value
+  // True while the user is scrolling the column (from first scroll event until it settles).
+  const active = useRef(false)
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const copies = loop ? LOOP_COPIES : 1
   const middle = loop ? Math.floor(LOOP_COPIES / 2) * size : 0
@@ -51,31 +55,49 @@ function WheelColumn({ size, loop, value, onValue, label, unit }: WheelColumnPro
     shade()
   }, [middle, shade])
 
-  // Position on mount, and follow value changes that came from outside.
-  useEffect(() => {
+  const shownValue = useCallback(() => {
     const el = elRef.current
-    if (!el) return
-    const shown = loopIndexToValue(Math.round(el.scrollTop / ROW), size)
-    if (shown !== value || el.scrollTop === 0) {
+    return el ? loopIndexToValue(Math.round(el.scrollTop / ROW), size) : 0
+  }, [size])
+
+  // Position on mount (the looping column must start on its middle copy).
+  useEffect(() => {
+    scrollToValue(latestValue.current)
+  }, [scrollToValue])
+
+  // Follow value changes that came from outside, but never mid-spin: pulling the
+  // column back while the user flicks it would kill the momentum.
+  useEffect(() => {
+    if (shouldScrollToValue(value, shownValue(), active.current)) {
       reported.current = value
       scrollToValue(value)
     }
-  }, [value, size, scrollToValue])
+  }, [value, shownValue, scrollToValue])
 
   const settle = useCallback(() => {
     const el = elRef.current
-    if (!el || !loop) return
+    active.current = false
+    if (!el) return
+    // Catch up with a value that changed from outside while the user was spinning.
+    if (shouldScrollToValue(latestValue.current, shownValue(), false) &&
+        latestValue.current !== reported.current) {
+      reported.current = latestValue.current
+      scrollToValue(latestValue.current)
+      return
+    }
+    if (!loop) return
     const idx = Math.round(el.scrollTop / ROW)
     const target = recentreIndex(idx, size, copies)
     if (Math.abs(idx - target) >= size) {
       el.scrollTo({ top: target * ROW, behavior: 'instant' as ScrollBehavior })
       shade()
     }
-  }, [loop, size, copies, shade])
+  }, [loop, size, copies, shade, shownValue, scrollToValue])
 
   const handleScroll = () => {
     const el = elRef.current
     if (!el) return
+    active.current = true
     shade()
     const v = loopIndexToValue(Math.round(el.scrollTop / ROW), size)
     if (v !== reported.current) {

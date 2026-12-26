@@ -134,3 +134,12 @@ export function validate(t: SessionTimes, now: Date): SessionTimesError | null {
   if (t.end.getTime() > now.getTime()) return 'endFuture'
   return null
 }
+
+/**
+ * New Entry's Register button: blocked at exactly 0 and while a time field is
+ * incomplete. A negative duration (end typed before start) gets through so
+ * validate() can show errorEndAfterStart.
+ */
+export function canRegisterNew(t: SessionTimes, incomplete: boolean): boolean {
+  return durationSeconds(t) !== 0 && !incomplete
+}

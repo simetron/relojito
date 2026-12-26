@@ -13,6 +13,7 @@ import {
   setDate,
   isUnchanged,
   validate,
+  canRegisterNew,
 } from '../sessionTimes'
 
 // Local-time constructor so tests don't depend on the machine's time zone.
@@ -179,5 +180,20 @@ describe('DST (Europe/Madrid, 2026-03-29)', () => {
     const t = setStartTime(t0, '01:30') // clocks jump 02:00 → 03:00
     expect(durationSeconds(t)).toBe(3600)
     expect(endTimeValue(t)).toBe('03:30')
+  })
+})
+
+// ─── canRegisterNew ───────────────────────────────────────────────────────────
+
+describe('canRegisterNew', () => {
+  it('blocks a zero duration', () => {
+    expect(canRegisterNew(initNew(at(26, 12, 0)), false)).toBe(false)
+  })
+  it('allows an end before the start through, so the error can show', () => {
+    const t = setEndTime(initEdit(iso(at(26, 10, 0)), iso(at(26, 11, 0))), '09:00')
+    expect(canRegisterNew(t, false)).toBe(true)
+  })
+  it('blocks while a time field is incomplete', () => {
+    expect(canRegisterNew({ start: at(26, 10, 0), end: at(26, 11, 0) }, true)).toBe(false)
   })
 })

@@ -40,3 +40,11 @@ export function shouldEmit(currentSeconds: number, hours: number, minutes: numbe
   const current = splitDuration(currentSeconds)
   return current.hours !== hours || current.minutes !== minutes
 }
+
+/**
+ * Whether a wheel column should scroll itself to `value`. Never while the user
+ * is spinning it (that would fight their flick); otherwise only if it differs.
+ */
+export function shouldScrollToValue(value: number, shown: number, active: boolean): boolean {
+  return !active && shown !== value
+}
