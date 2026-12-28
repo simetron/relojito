@@ -8,6 +8,7 @@ import ManualEntryModal, { type ManualSavePayload } from '@/components/sessions/
 import { useTimeFormat, formatLocalTime } from '@/lib/utils/useTimeFormat'
 import { BRAND_ICONS } from '@/lib/utils/timerConstants'
 import { useTranslation } from '@/lib/i18n/useTranslation'
+import { singleFlight } from '@/lib/utils/singleFlight'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -163,22 +164,32 @@ export default function HistoryClient({ sessions, timers, page, hasMore }: Histo
     }
   }
 
-  const handleManualSave = async (payload: ManualSavePayload) => {
-    setIsSaving(true)
-    setActionError(null)
-    const result = await saveManualSession({
-      timerId: payload.timerId,
-      startTime: payload.startTime.toISOString(),
-      endTime: payload.endTime.toISOString(),
-    })
-    setIsSaving(false)
-    if (result.error) {
-      setActionError(result.error)
-    } else {
-      setShowManualEntry(false)
-      setActionError(null)
-    }
-  }
+  // Inserts a new row, so a double tap on "Register" must not send it twice.
+  // singleFlight drops the second call while the first is still saving.
+  // Created once: it only uses state setters, which never change.
+  const handleManualSave = useMemo(
+    () =>
+      singleFlight(async (payload: ManualSavePayload) => {
+        setIsSaving(true)
+        setActionError(null)
+        try {
+          const result = await saveManualSession({
+            timerId: payload.timerId,
+            startTime: payload.startTime.toISOString(),
+            endTime: payload.endTime.toISOString(),
+          })
+          if (result.error) {
+            setActionError(result.error)
+          } else {
+            setShowManualEntry(false)
+            setActionError(null)
+          }
+        } finally {
+          setIsSaving(false)
+        }
+      }),
+    []
+  )
 
   return (
     <div className="min-h-screen py-lg">
@@ -368,6 +379,7 @@ export default function HistoryClient({ sessions, timers, page, hasMore }: Histo
           timers={timers}
           onClose={() => setShowManualEntry(false)}
           onSave={handleManualSave}
+          saving={isSaving}
         />
       )}
     </div>

@@ -42,6 +42,8 @@ interface ManualEntryModalProps {
   timers: TimerOption[]
   onClose: () => void
   onSave: (payload: ManualSavePayload) => void
+  /** True while the save request is in flight: disables "Register". */
+  saving?: boolean
 }
 
 const ERROR_KEYS = {
@@ -56,6 +58,7 @@ export default function ManualEntryModal({
   timers,
   onClose,
   onSave,
+  saving = false,
 }: ManualEntryModalProps) {
   const { t } = useTranslation()
   // ── Form state ─────────────────────────────────────────────────────────────
@@ -368,7 +371,7 @@ export default function ManualEntryModal({
           <button
             type="button"
             onClick={handleRegister}
-            disabled={!canRegister}
+            disabled={!canRegister || saving}
             className="flex-1 h-12 rounded-xl text-[14px] font-semibold transition-all active:scale-[0.98] disabled:opacity-50"
             style={{
               backgroundColor: 'var(--color-secondary)',
